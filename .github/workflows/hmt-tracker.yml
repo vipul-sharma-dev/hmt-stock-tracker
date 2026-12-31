@@ -1,0 +1,37 @@
+name: HMT Stock Tracker
+
+on:
+  schedule:
+    # Runs every 15 mins from 8:37 AM to 7:22 PM IST (~1,364 min/mo, safe for private repos)
+    # If using a PUBLIC repo (unlimited free minutes), change to: "*/5 3-13 * * *"
+    - cron: "7,22,37,52 3-13 * * *"
+  workflow_dispatch:
+    inputs:
+      send_test_alert:
+        description: "Send a test Telegram message to verify iPhone delivery"
+        type: boolean
+        default: true
+
+jobs:
+  check-hmt-stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check HMT stock
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          SEND_TEST_ALERT: ${{ github.event.inputs.send_test_alert || 'false' }}
+        run: python check_stock.py
