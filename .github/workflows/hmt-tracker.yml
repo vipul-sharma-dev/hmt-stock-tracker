@@ -2,9 +2,8 @@ name: HMT Stock Tracker
 
 on:
   schedule:
-    # Runs every 15 mins from 8:37 AM to 7:22 PM IST (~1,364 min/mo, safe for private repos)
-    # If using a PUBLIC repo (unlimited free minutes), change to: "*/5 3-13 * * *"
-    - cron: "7,22,37,52 3-13 * * *"
+    # Every 5 minutes from 8:30 AM to 7:25 PM IST (03:00-13:55 UTC)
+    - cron: "*/5 3-13 * * *"
   workflow_dispatch:
     inputs:
       send_test_alert:
@@ -12,10 +11,19 @@ on:
         type: boolean
         default: true
 
+# Least-privilege token scope (best practice for public repositories)
+permissions:
+  contents: read
+
+# Prevents delayed GitHub cron jobs from overlapping and double-hitting hmtwatches.in
+concurrency:
+  group: hmt-stock-tracker
+  cancel-in-progress: false
+
 jobs:
   check-hmt-stock:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
 
     steps:
       - name: Checkout repository
@@ -27,11 +35,12 @@ jobs:
           python-version: "3.13"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install --quiet requests beautifulsoup4
 
-      - name: Check HMT stock
+      - name: Run HMT stock check
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           SEND_TEST_ALERT: ${{ github.event.inputs.send_test_alert || 'false' }}
+          PASSES_PER_RUN: "2"
         run: python check_stock.py
