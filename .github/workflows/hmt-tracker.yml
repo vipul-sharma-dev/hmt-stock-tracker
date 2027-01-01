@@ -6,16 +6,26 @@ on:
     - cron: "*/5 3-13 * * *"
   workflow_dispatch:
     inputs:
+      site_key:
+        description: "Which HMT site to check"
+        type: choice
+        default: "both"
+        options:
+          - both
+          - in
+          - store
       send_test_alert:
-        description: "Send a test Telegram message to verify iPhone delivery"
+        description: "Send a test Telegram message"
         type: boolean
         default: true
+      store_use_playwright:
+        description: "Use Playwright Chromium for hmtwatches.store (only if static HTML lacks buy button)"
+        type: boolean
+        default: false
 
-# Least-privilege token scope (best practice for public repositories)
 permissions:
   contents: read
 
-# Prevents delayed GitHub cron jobs from overlapping and double-hitting hmtwatches.in
 concurrency:
   group: hmt-stock-tracker
   cancel-in-progress: false
@@ -23,7 +33,7 @@ concurrency:
 jobs:
   check-hmt-stock:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 7
 
     steps:
       - name: Checkout repository
@@ -34,13 +44,21 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install dependencies
+      - name: Install base dependencies
         run: pip install --quiet requests beautifulsoup4
+
+      - name: Install Playwright (only when enabled)
+        if: ${{ github.event.inputs.store_use_playwright == 'true' }}
+        run: |
+          pip install --quiet playwright
+          playwright install chromium
 
       - name: Run HMT stock check
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
+          SITE_KEY: ${{ github.event.inputs.site_key || 'both' }}
           SEND_TEST_ALERT: ${{ github.event.inputs.send_test_alert || 'false' }}
+          STORE_USE_PLAYWRIGHT: ${{ github.event.inputs.store_use_playwright || 'false' }}
           PASSES_PER_RUN: "2"
         run: python check_stock.py
